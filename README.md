@@ -72,7 +72,6 @@ CLIENT_URL=http://localhost:5173
 Create `client/.env.local`:
 
 ```env
-VITE_API_URL=http://localhost:5000/api
 VITE_STRIPE_PUBLISHABLE_KEY=pk_test_YOUR_STRIPE_PUBLISHABLE_KEY_HERE
 ```
 
@@ -102,6 +101,20 @@ npm run dev
 
 - Backend: http://localhost:5000
 - Frontend: http://localhost:5173
+
+## Public demo
+
+With `DEMO_MODE=true` the server needs no database: it starts its own temporary
+MongoDB with the sample products, and visitors can shop as a guest. Payments are
+simulated unless a Stripe key is set. Everything is cleared when the server restarts.
+
+```bash
+cd client && npm ci && VITE_DEMO_MODE=true npm run build
+cd ../server && npm ci && DEMO_MODE=true NODE_ENV=production JWT_SECRET=... JWT_REFRESH_SECRET=... npm start
+```
+
+The demo has no admin account. `npm run seed` creates one with a public password
+and refuses to run in production.
 
 ## Testing
 

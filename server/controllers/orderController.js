@@ -1,69 +1,56 @@
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Cart = require('../models/Cart');
+const { stripe, allowMockPayments } = require('../config/payments');
+const { priceItems, takeStock, returnStock } = require('../utils/pricing');
+
+// Asks Stripe about the payment instead of trusting what the browser says about it.
+const verifyPayment = async (paymentId, user, totalCents) => {
+  const reject = (message) => {
+    throw Object.assign(new Error(message), { statusCode: 402 });
+  };
+
+  if (!stripe) {
+    if (allowMockPayments) {
+      return { method: 'mock', result: { status: 'simulated', updateTime: new Date().toISOString() } };
+    }
+    return reject('Payments are not available');
+  }
+
+  if (typeof paymentId !== 'string' || !paymentId.startsWith('pi_')) {
+    return reject('Payment required');
+  }
+
+  const intent = await stripe.paymentIntents.retrieve(paymentId);
+  const isForThisOrder =
+    intent.status === 'succeeded' &&
+    intent.amount_received === totalCents &&
+    intent.metadata.userId === user._id.toString();
+
+  if (!isForThisOrder || (await Order.exists({ 'paymentResult.id': intent.id }))) {
+    return reject('Payment could not be confirmed');
+  }
+
+  return {
+    method: 'stripe',
+    result: { id: intent.id, status: intent.status, updateTime: new Date().toISOString() },
+  };
+};
 
 // place a new order
 exports.createOrder = async (req, res, next) => {
   try {
-    const { items, shippingAddress, paymentMethod, paymentResult } = req.body;
+    const { items, shippingAddress, paymentResult } = req.body;
 
-    if (!items || items.length === 0) {
-      return res.status(400).json({ success: false, message: 'No order items' });
-    }
+    const { lines, itemsPrice, shippingPrice, taxPrice, totalPrice, totalCents } = await priceItems(items);
+    const payment = await verifyPayment(paymentResult?.id, req.user, totalCents);
 
-    let itemsPrice = 0;
-    const validatedItems = [];
-
-    // go through each item, check stock, and calculate the price
-    for (const item of items) {
-      const product = await Product.findById(item.product);
-
-      if (!product) {
-        return res.status(404).json({
-          success: false,
-          message: 'Product not found: ' + item.product,
-        });
-      }
-
-      if (product.stock < item.quantity) {
-        return res.status(400).json({
-          success: false,
-          message: 'Not enough stock for ' + product.name,
-        });
-      }
-
-      // reduce the stock
-      product.stock -= item.quantity;
-      await product.save();
-
-      const price = product.price;
-      itemsPrice += price * item.quantity;
-
-      let imageUrl = '';
-      if (product.images && product.images.length > 0) {
-        imageUrl = product.images[0].url;
-      }
-
-      validatedItems.push({
-        product: product._id,
-        name: product.name,
-        quantity: item.quantity,
-        price,
-        image: imageUrl,
-      });
-    }
-
-    // free shipping over $100
-    const shippingPrice = itemsPrice > 100 ? 0 : 9.99;
-    const taxPrice = Math.round(itemsPrice * 0.08 * 100) / 100;
-    const totalPrice = Math.round((itemsPrice + shippingPrice + taxPrice) * 100) / 100;
-
-    const order = await Order.create({
+    const order = new Order({
       user: req.user._id,
-      items: validatedItems,
+      items: lines,
       shippingAddress,
-      paymentMethod: paymentMethod || 'stripe',
-      paymentResult,
+      paymentMethod: payment.method,
+      paymentResult: payment.result,
       itemsPrice,
       shippingPrice,
       taxPrice,
@@ -72,11 +59,20 @@ exports.createOrder = async (req, res, next) => {
       paidAt: new Date(),
       status: 'Processing',
     });
+    await order.validate();
+
+    await takeStock(lines);
+    try {
+      await order.save();
+    } catch (error) {
+      await returnStock(lines);
+      throw error;
+    }
 
     // clear the cart after successful order
     await Cart.findOneAndDelete({ user: req.user._id });
 
-    console.log('Order confirmed for user ' + req.user.email + ', order id: ' + order._id);
+    console.log('Order confirmed, order id: ' + order._id);
 
     res.status(201).json({ success: true, order });
   } catch (error) {

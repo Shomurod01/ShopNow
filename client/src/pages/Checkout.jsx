@@ -208,7 +208,7 @@ const Checkout = () => {
               {isDummyStripeKey ? (
                 <div className="space-y-6">
                   <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl text-sm text-yellow-800">
-                     <strong>Development Mode</strong> — You are using a dummy Stripe key. No real payment will be processed.
+                     <strong>Test payment</strong> — Stripe is not connected here, so no card is needed and nothing is charged.
                   </div>
                   <button onClick={() => {
                     const orderData = {
@@ -229,7 +229,7 @@ const Checkout = () => {
                     }
                     orderAPI.create(orderData)
                       .then(res => onSuccess(res.data.order._id))
-                      .catch(err => toast.error('Error creating order'))
+                      .catch(err => toast.error(err.response?.data?.message || 'Error creating order'))
                   }} className="btn-primary w-full py-3 text-base font-semibold">
                     Simulate Successful Payment
                   </button>

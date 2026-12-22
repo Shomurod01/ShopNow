@@ -25,6 +25,14 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   }, []);
 
+  const loginAsGuest = useCallback(async () => {
+    const { data } = await authAPI.guest();
+    localStorage.setItem('accessToken', data.accessToken);
+    localStorage.setItem('user', JSON.stringify(data.user));
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const register = useCallback(async (name, email, password) => {
     const { data } = await authAPI.register({ name, email, password });
        localStorage.setItem('accessToken', data.accessToken);
@@ -51,6 +59,7 @@ export const AuthProvider = ({ children }) => {
       user,
       loading,
       login,
+      loginAsGuest,
       register,
       logout,
       updateUser,

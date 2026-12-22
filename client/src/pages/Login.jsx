@@ -4,8 +4,10 @@ import { useForm } from 'react-hook-form'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
+const isDemo = import.meta.env.VITE_DEMO_MODE === 'true'
+
 const Login = () => {
-  const { login } = useAuth()
+  const { login, loginAsGuest } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [loading, setLoading] = useState(false)
@@ -24,6 +26,18 @@ const Login = () => {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Login failed. Please check your credentials.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const onGuest = async () => {
+    setLoading(true)
+    try {
+      await loginAsGuest()
+      navigate(from, { replace: true })
+    } catch {
+      toast.error('Could not start a guest session. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -68,6 +82,18 @@ const Login = () => {
               ) : 'Sign In'}
             </button>
           </form>
+
+          {isDemo && (
+            <>
+              <button type="button" onClick={onGuest} disabled={loading}
+                className="w-full mt-3 py-3 text-base font-semibold border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 disabled:opacity-50">
+                Continue as a guest
+              </button>
+              <p className="text-center text-xs text-gray-500 mt-2">
+                This is a demo. Nothing is charged or shipped, and accounts and orders are cleared regularly.
+              </p>
+            </>
+          )}
 
           <p className="text-center text-sm text-gray-600 mt-5">
             Don't have an account?{' '}
