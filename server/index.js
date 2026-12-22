@@ -5,6 +5,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const path = require('path');
+const fs = require('fs');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -20,13 +21,24 @@ const cartRoutes = require('./routes/cart');
 const paymentRoutes = require('./routes/payment');
 const adminRoutes = require('./routes/admin');
 
-// connect to database
-connectDB();
-
 const app = express();
 
 // security headers
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      scriptSrc: ["'self'", 'https://js.stripe.com'],
+      frameSrc: ['https://js.stripe.com', 'https://hooks.stripe.com'],
+      connectSrc: ["'self'", 'https://api.stripe.com'],
+      imgSrc: ["'self'", 'data:', 'https:'],
+    },
+  },
+}));
+
+// the host's proxy tells us the visitor's address, which the rate limit counts by
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 // rate limiting - only in production
 const limiter = rateLimit({
@@ -69,11 +81,22 @@ app.get('/api/health', function (req, res) {
   res.json({ success: true, message: 'Server is running' });
 });
 
+// serve the built client from the same address (`npm run build` in client/)
+const clientBuild = path.join(__dirname, '../client/dist');
+if (fs.existsSync(clientBuild)) {
+  app.use(express.static(clientBuild));
+  app.get(/^\/(?!api\/|uploads\/)/, function (req, res) {
+    res.sendFile(path.join(clientBuild, 'index.html'));
+  });
+}
+
 // global error handler (must be last)
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, function () {
-  console.log('Server running on port ' + PORT);
+connectDB().then(function () {
+  app.listen(PORT, function () {
+    console.log('Server running on port ' + PORT);
+  });
 });

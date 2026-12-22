@@ -31,6 +31,20 @@ exports.register = async (req, res, next) => {
   }
 };
 
+// a throwaway customer account, so visitors of the demo can shop without registering
+exports.guest = async (req, res, next) => {
+  try {
+    const user = await User.create({
+      name: 'Guest',
+      email: 'guest-' + crypto.randomUUID() + '@guest.invalid',
+      password: crypto.randomBytes(24).toString('hex'),
+    });
+    sendTokens(user, 201, res);
+  } catch (error) {
+    next(error);
+  }
+};
+
 // login with email and password
 exports.login = async (req, res, next) => {
   try {

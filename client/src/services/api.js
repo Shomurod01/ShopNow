@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
 });
 
@@ -64,6 +64,18 @@ api.interceptors.response.use(
       }
     }
 
+    // the server doesn't know this session any more, e.g. after the demo was reset
+    if (
+      error.response?.status === 401 &&
+      error.response?.data?.code !== 'TOKEN_EXPIRED' &&
+      originalRequest.headers?.Authorization &&
+      !originalRequest.url.startsWith('/auth/login')
+    ) {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+
     return Promise.reject(error);
   }
 );
@@ -71,6 +83,7 @@ api.interceptors.response.use(
 export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
+  guest: () => api.post('/auth/guest'),
   logout: () => api.post('/auth/logout'),
   getProfile: () => api.get('/auth/profile'),
   updateProfile: (data) => api.put('/auth/profile', data),

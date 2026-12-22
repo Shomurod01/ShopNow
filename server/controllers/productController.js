@@ -14,7 +14,8 @@ exports.getProducts = async (req, res, next) => {
     const query = {};
 
     if (search) {
-      query.name = { $regex: search, $options: 'i' };
+      // match the text literally, not as a pattern
+      query.name = { $regex: String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     }
 
     if (category) {

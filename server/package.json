@@ -25,5 +25,8 @@
   },
   "devDependencies": {
     "nodemon": "^3.0.2"
+  },
+  "optionalDependencies": {
+    "mongodb-memory-server": "^10.1.4"
   }
 }

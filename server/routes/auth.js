@@ -5,6 +5,7 @@ const { protect } = require('../middleware/auth');
 const {
   register,
   login,
+  guest,
   logout,
   refreshToken,
   getProfile,
@@ -19,6 +20,9 @@ const {
 // public routes
 router.post('/register', register);
 router.post('/login', login);
+if (process.env.DEMO_MODE === 'true') {
+  router.post('/guest', guest);
+}
 router.post('/logout', logout);
 router.post('/refresh-token', refreshToken);
 router.post('/reset-password', resetPasswordRequest);

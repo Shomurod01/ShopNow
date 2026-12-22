@@ -1,34 +1,21 @@
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const { stripe } = require('../config/payments');
+const { priceItems } = require('../utils/pricing');
 
 // create a stripe payment intent
 exports.createPaymentIntent = async (req, res, next) => {
   try {
-    const { items } = req.body;
-
-    if (!items || items.length === 0) {
-      return res.status(400).json({ success: false, message: 'No items provided' });
+    if (!stripe) {
+      return res.status(503).json({ success: false, message: 'Payments are not configured' });
     }
 
-    // calculate the total in cents
-    let subtotalCents = 0;
-    for (const item of items) {
-      subtotalCents += item.price * item.quantity * 100;
-    }
-    subtotalCents = Math.round(subtotalCents);
-
-    const subtotalDollars = subtotalCents / 100;
-
-    // free shipping over $100
-    const shippingCents = subtotalDollars > 100 ? 0 : 999;
-    const taxCents = Math.round(subtotalCents * 0.08);
-    const totalCents = subtotalCents + shippingCents + taxCents;
+    const { lines, totalCents } = await priceItems(req.body.items);
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: totalCents,
       currency: 'usd',
       metadata: {
         userId: req.user._id.toString(),
-        itemCount: items.length.toString(),
+        itemCount: lines.length.toString(),
       },
     });
 
